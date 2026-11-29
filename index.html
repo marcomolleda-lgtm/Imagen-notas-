@@ -116,7 +116,7 @@ document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => {
 // ── Entrada de archivos ──
 const drop = $('drop'), fileIn = $('file');
 drop.onclick = () => fileIn.click();
-fileIn.onchange = () => { add([...fileIn.files]); fileIn.value = ''; };
+fileIn.onchange = () => { const fs = [...fileIn.files]; add(fs).finally(() => { fileIn.value = ''; }); };
 ['dragover', 'dragenter'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', ev => add([...ev.dataTransfer.files]));
@@ -125,9 +125,14 @@ document.addEventListener('paste', e => { const f = [...(e.clipboardData && e.cl
 // Nombre definitivo: minúsculas, sin tildes, sin espacios ni símbolos (p. ej. «Lirio de los valles» → liriodelosvalles)
 function slug(s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
-function add(files) {
+async function add(files) {
   const fresh = [];
-  files.filter(f => f.type.startsWith('image/')).forEach(file => {
+  // Se copian los bytes enseguida: en el móvil el archivo elegido puede dejar de ser legible
+  const copies = [];
+  for (const f of files.filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name))) {
+    try { copies.push(new File([await f.arrayBuffer()], f.name, { type: f.type })); } catch (e) {}
+  }
+  copies.forEach(file => {
     const it = { file, blob: null, url: null };
     const el = document.createElement('div'); el.className = 'item';
     el.innerHTML = '<div class="pv"><img alt=""></div><div class="ctl"><input type="text" class="nm" placeholder="Nombre de la nota (ej. yuzu)" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="fn"></div><div class="info"></div><div class="row"><button class="main dl">Guardar</button><button class="rm">Quitar</button></div></div>';
@@ -138,8 +143,9 @@ function add(files) {
     el.querySelector('.rm').onclick = () => { items.splice(items.indexOf(it), 1); el.remove(); totals(); };
     it.el = el; items.push(it); fresh.push(it); $('grid').appendChild(el); names(it);
   });
-  if (fresh.length) fresh[0].el.querySelector('.nm').focus();
-  run(false);
+  // En pantalla táctil no se enfoca el nombre solo: el teclado taparía la imagen
+  if (fresh.length) { fresh[0].el.scrollIntoView({ block: 'nearest' }); if (matchMedia('(pointer:fine)').matches) fresh[0].el.querySelector('.nm').focus(); }
+  return run(false);
 }
 
 // ── Proceso ──
@@ -148,7 +154,9 @@ async function run(force) {
   busy = true;
   do {
     const f = force || pending; pending = null; force = false;
-    for (const it of items) if (f || !it.blob) await convert(it);
+    for (const it of items) if (f || !it.blob) {
+      try { await convert(it); } catch (e) { it.el.querySelector('.info').textContent = 'No se pudo procesar esta imagen: ' + (e && e.message || e); }
+    }
   } while (pending !== null);
   busy = false; totals();
 }
@@ -156,7 +164,10 @@ async function run(force) {
 function clamp(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 
 async function convert(it) {
-  const bmp = await createImageBitmap(it.file);
+  let bmp;
+  try { bmp = await createImageBitmap(it.file); }
+  catch (e) { bmp = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('formato no admitido')); im.src = URL.createObjectURL(it.file); }); }
+  bmp.width = bmp.width || bmp.naturalWidth;
   let c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
   const x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(bmp, 0, 0);
@@ -249,7 +260,7 @@ function save(it) {
   if (it.bigBlob) setTimeout(() => dl(it.bigBlob, nameOf(it, true)), 300);
   it.el.classList.add('done');
   const next = items.find(o => !o.el.classList.contains('done') && o !== it);
-  if (next) next.el.querySelector('.nm').focus();
+  if (next && matchMedia('(pointer:fine)').matches) next.el.querySelector('.nm').focus();
 }
 
 const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t.push(c >>> 0); } return t; })();
