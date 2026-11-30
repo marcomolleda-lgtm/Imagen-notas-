@@ -47,6 +47,9 @@ button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
 .nm.err{border-color:#d33}
 .row{display:flex;gap:6px;align-items:center}
 .row button{white-space:nowrap;padding:9px 12px}
+.dirbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 0 8px}
+.dirbar button{padding:6px 12px;font-size:13px}
+#dirname{color:var(--text);font-weight:600;word-break:break-all}
 </style>
 </head>
 <body>
@@ -67,6 +70,8 @@ button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
   <div><label>Fondo a quitar</label><div class="seg" data-k="bg"><button data-v="white">Blanco</button><button data-v="black">Negro</button><button data-v="none">Ninguno</button></div></div>
   <div><label>Formato</label><div class="seg" data-k="fmt"><button data-v="image/webp">WebP</button><button data-v="image/png">PNG</button></div></div>
 </div>
+
+<div class="dirbar" id="dirbar"><button id="dirbtn">Elegir carpeta de descarga</button><button id="dirclr" hidden>Usar descargas normales</button><span id="dirinfo"></span></div>
 
 <div class="top"><span id="tot"></span><button class="main" id="zipbtn" hidden>Descargar todo (.zip)</button></div>
 <div id="grid" style="flex:1;display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
@@ -248,16 +253,64 @@ function names(it) {
   const has = slug(it.el.querySelector('.nm').value);
   it.el.querySelector('.fn').textContent = has ? nameOf(it) + ($('big').checked ? '  ·  ' + nameOf(it, true) : '') : '';
 }
-function dl(blob, name) {
+// ── Carpeta de descarga elegida (solo Chrome/Edge en ordenador) ──
+const CAN_DIR = 'showDirectoryPicker' in window;
+let dirHandle = null;
+const idb = (mode, fn) => new Promise((ok, no) => {
+  const r = indexedDB.open('ci-db', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onerror = () => no(r.error);
+  r.onsuccess = () => {
+    const t = r.result.transaction('kv', mode), q = fn(t.objectStore('kv'));
+    t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error);
+  };
+});
+function showDir() {
+  $('dirclr').hidden = !dirHandle;
+  $('dirbtn').textContent = dirHandle ? 'Cambiar carpeta' : 'Elegir carpeta de descarga';
+  $('dirinfo').innerHTML = !CAN_DIR ? 'Elegir carpeta solo funciona en Chrome o Edge en ordenador; aquí se usa la descarga normal.'
+    : dirHandle ? 'Se guarda en: <span id="dirname"></span>' : 'Ahora se usa la carpeta de descargas del navegador.';
+  if (dirHandle) $('dirname').textContent = dirHandle.name;
+}
+async function perm(h, ask) {
+  const o = { mode: 'readwrite' };
+  if ((await h.queryPermission(o)) === 'granted') return true;
+  return ask && (await h.requestPermission(o)) === 'granted';
+}
+$('dirbtn').onclick = async () => {
+  if (!CAN_DIR) { showDir(); return; }
+  try {
+    dirHandle = await window.showDirectoryPicker({ id: 'iconos-notas', mode: 'readwrite' });
+    try { await idb('readwrite', st => st.put(dirHandle, 'dir')); } catch (e) {}
+  } catch (e) { /* cancelado */ }
+  showDir();
+};
+$('dirclr').onclick = async () => { dirHandle = null; try { await idb('readwrite', st => st.delete('dir')); } catch (e) {} showDir(); };
+if (CAN_DIR) idb('readonly', st => st.get('dir')).then(h => { if (h) { dirHandle = h; } showDir(); }).catch(showDir); else showDir();
+
+function dlLink(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-function save(it) {
+// Guarda en la carpeta elegida; si no hay carpeta (o falla) usa la descarga normal
+async function dl(blob, name) {
+  if (dirHandle) {
+    try {
+      if (await perm(dirHandle, true)) {
+        const fh = await dirHandle.getFileHandle(name, { create: true });
+        const w = await fh.createWritable(); await w.write(blob); await w.close();
+        return;
+      }
+    } catch (e) { /* carpeta borrada o sin permiso: descarga normal */ }
+  }
+  dlLink(blob, name);
+}
+async function save(it) {
   const nm = it.el.querySelector('.nm');
   if (!slug(nm.value)) { nm.classList.add('err'); nm.focus(); return; }
   if (!it.blob) return;
-  dl(it.blob, nameOf(it));
-  if (it.bigBlob) setTimeout(() => dl(it.bigBlob, nameOf(it, true)), 300);
+  await dl(it.blob, nameOf(it));
+  if (it.bigBlob) { if (!dirHandle) await new Promise(r => setTimeout(r, 300)); await dl(it.bigBlob, nameOf(it, true)); }
   it.el.classList.add('done');
   const next = items.find(o => !o.el.classList.contains('done') && o !== it);
   if (next && matchMedia('(pointer:fine)').matches) next.el.querySelector('.nm').focus();
