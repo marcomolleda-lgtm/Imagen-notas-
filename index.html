@@ -40,7 +40,15 @@ button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:20px}
 #tot{color:var(--muted);font-size:12px}
 .item{display:flex;flex-direction:column;gap:6px;flex:1;min-height:240px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
-.item.done{opacity:.55}
+.item:not(.sel){display:none}
+#stage{flex:1;display:flex;gap:8px;margin-top:8px;min-height:0}
+#stage[hidden],#strip[hidden]{display:none}
+#strip{position:relative;width:60px;flex:none;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+#stripin{position:absolute;inset:0;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.th{flex:none;display:block;width:100%;aspect-ratio:1;padding:0;border-radius:8px;border:2px solid transparent;overflow:hidden;position:relative}
+.th img{width:100%;height:100%;object-fit:contain;display:block}
+.th.sel{border-color:var(--accent)}
+.th.named::after{content:'';position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#2e9e5b}
 .pv{flex:1;min-height:100px;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .pv img{width:100%;height:100%;object-fit:contain}
 .meta{font-size:11px;color:var(--muted);line-height:1.3;min-height:15px}
@@ -78,13 +86,13 @@ button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
 <div class="dirbar" id="dirbar"><button id="dirbtn">Elegir carpeta de descarga</button><button id="dirclr" hidden>Usar descargas normales</button><span id="dirinfo"></span></div>
 
 <div class="top"><span id="tot"></span><button class="main" id="zipbtn" hidden>Descargar todo (.zip)</button></div>
-<div id="grid" style="flex:1;display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
+<div id="stage" hidden><div id="strip" hidden><div id="stripin"></div></div><div id="grid" style="flex:1;min-width:0;display:flex;flex-direction:column"></div></div>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 const items = [];
-let pvBg = '#faf9f5', timer = null, busy = false, pending = null;
+let pvBg = '#faf9f5', timer = null, busy = false, pending = null, sel = null, saved = 0;
 const KEYS = ['size', 'bsize', 'q', 'tol', 'pad'];
 const S = { bg: 'white', fmt: 'image/webp' };
 
@@ -120,7 +128,7 @@ $('bsz').classList.toggle('off', !$('big').checked);
 document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => {
   pvBg = b.dataset.bg;
   document.querySelectorAll('[data-bg]').forEach(x => x.classList.toggle('on', x === b));
-  items.forEach(it => it.el.querySelector('.pv').style.background = pvBg);
+  items.forEach(it => { it.el.querySelector('.pv').style.background = pvBg; it.th.style.background = pvBg; });
 });
 
 // ── Entrada de archivos ──
@@ -142,23 +150,46 @@ async function add(files) {
   for (const f of files.filter(f => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name))) {
     try { copies.push(new File([await f.arrayBuffer()], f.name, { type: f.type })); } catch (e) {}
   }
+  if (!items.length) saved = 0;
   copies.forEach(file => {
     const it = { file, blob: null, url: null };
     const el = document.createElement('div'); el.className = 'item';
     el.innerHTML = '<div class="pv"><img alt=""></div><div class="meta"><div class="fn"></div><div class="info"></div></div><div class="row"><input type="text" class="nm" placeholder="Nombre de la nota (ej. yuzu)" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="main dl">Guardar</button><button class="rm">Quitar</button></div>';
     const nm = el.querySelector('.nm');
-    nm.oninput = () => { nm.classList.remove('err'); el.classList.remove('done'); names(it); };
+    nm.oninput = () => { nm.classList.remove('err'); names(it); };
     nm.onkeydown = ev => { if (ev.key === 'Enter') save(it); };
     el.querySelector('.dl').onclick = () => save(it);
-    el.querySelector('.rm').onclick = () => { items.splice(items.indexOf(it), 1); el.remove(); totals(); };
-    it.el = el; items.push(it); fresh.push(it); $('grid').appendChild(el); names(it);
+    el.querySelector('.rm').onclick = () => discard(it);
+    const th = document.createElement('button'); th.className = 'th'; th.innerHTML = '<img alt="">'; th.style.background = pvBg; th.onclick = () => select(it, true);
+    it.el = el; it.th = th; items.push(it); fresh.push(it); $('grid').appendChild(el); $('stripin').appendChild(th); names(it);
   });
   // En pantalla táctil no se enfoca el nombre solo: el teclado taparía la imagen
-  if (fresh.length) { fresh[0].el.scrollIntoView({ block: 'nearest' }); if (matchMedia('(pointer:fine)').matches) fresh[0].el.querySelector('.nm').focus(); }
+  if (fresh.length) { if (!sel) select(fresh[0], true); else layout(); }
   return run(false);
 }
 
 // ── Proceso ──
+function layout() {
+  $('stage').hidden = !items.length;
+  $('strip').hidden = items.length < 2;
+  items.forEach(o => { const on = o === sel; o.el.classList.toggle('sel', on); o.th.classList.toggle('sel', on); });
+  totals();
+}
+function select(it, focus) {
+  sel = it; layout();
+  it.th.scrollIntoView({ block: 'nearest' });
+  if (focus && matchMedia('(pointer:fine)').matches) it.el.querySelector('.nm').focus();
+}
+// Quita una imagen de la lista y pasa a la siguiente (o a la anterior si era la última)
+function discard(it) {
+  const i = items.indexOf(it); if (i < 0) return;
+  items.splice(i, 1); it.el.remove(); it.th.remove();
+  ['url', 'burl', 'purl'].forEach(k => { if (it[k]) URL.revokeObjectURL(it[k]); });
+  if (sel === it) sel = items[i] || items[i - 1] || null;
+  layout();
+  if (sel) select(sel, true);
+}
+
 async function run(force) {
   if (busy) { pending = pending || force; return; }
   busy = true;
@@ -239,7 +270,7 @@ async function convert(it) {
   it.bigBlob = big; it.burl = big ? URL.createObjectURL(big) : null;
   it.ext = blob.type === 'image/webp' ? 'webp' : 'png';
   it.purl = URL.createObjectURL(pvBlob);
-  const img = it.el.querySelector('img'); img.src = it.purl;
+  const img = it.el.querySelector('img'); img.src = it.purl; it.th.querySelector('img').src = it.purl;
     it.el.querySelector('.pv').style.background = pvBg;
   it.el.querySelector('.info').textContent = bmp.width + '×' + bmp.height + ' → ' + small.width + '×' + small.height + ' · ' + (blob.size / 1024).toFixed(1) + ' KB'
     + (big ? ' | grande ' + bigCv.width + '×' + bigCv.height + ' · ' + (big.size / 1024).toFixed(1) + ' KB' : '')
@@ -249,7 +280,7 @@ async function convert(it) {
 
 function totals() {
   const n = items.length, kb = items.reduce((a, i) => a + (i.blob ? i.blob.size : 0) + (i.bigBlob ? i.bigBlob.size : 0), 0) / 1024;
-  $('tot').textContent = n ? n + ' imagen' + (n > 1 ? 'es' : '') + ' · ' + kb.toFixed(1) + ' KB' : '';
+  $('tot').textContent = n ? 'Quedan ' + n + ' imagen' + (n > 1 ? 'es' : '') + ' · ' + kb.toFixed(1) + ' KB' : saved ? '✓ Todas guardadas (' + saved + ')' : '';
   $('zipbtn').hidden = n < 2;
 }
 
@@ -257,6 +288,7 @@ function totals() {
 function nameOf(it, big) { return (slug(it.el.querySelector('.nm').value) || 'sinnombre') + (big ? '-grande' : '') + '.' + (it.ext || 'webp'); }
 function names(it) {
   const has = slug(it.el.querySelector('.nm').value);
+  it.th.classList.toggle('named', !!has);
   it.el.querySelector('.fn').textContent = has ? nameOf(it) + ($('big').checked ? '  ·  ' + nameOf(it, true) : '') : '';
 }
 // ── Carpeta de descarga elegida (solo Chrome/Edge en ordenador) ──
@@ -314,12 +346,11 @@ async function dl(blob, name) {
 async function save(it) {
   const nm = it.el.querySelector('.nm');
   if (!slug(nm.value)) { nm.classList.add('err'); nm.focus(); return; }
-  if (!it.blob) return;
+  if (!it.blob || it.saving) return;
+  it.saving = true;
   await dl(it.blob, nameOf(it));
   if (it.bigBlob) { if (!dirHandle) await new Promise(r => setTimeout(r, 300)); await dl(it.bigBlob, nameOf(it, true)); }
-  it.el.classList.add('done');
-  const next = items.find(o => !o.el.classList.contains('done') && o !== it);
-  if (next && matchMedia('(pointer:fine)').matches) next.el.querySelector('.nm').focus();
+  saved++; discard(it);
 }
 
 const CRC = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t.push(c >>> 0); } return t; })();
