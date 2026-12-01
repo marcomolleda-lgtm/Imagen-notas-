@@ -11,24 +11,26 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-:root{--bg:#faf9f5;--card:#fff;--text:#1a1a18;--muted:#726f6a;--line:#e4e2dc;--accent:#3299cd}
-@media (prefers-color-scheme:dark){:root{--bg:#1c1c1a;--card:#262624;--text:#f1efe9;--muted:#a09d96;--line:#3a3a37}}
+:root{--bg:#faf9f5;--page:#cfcdc7;--field:#eceae4;--card:#fff;--text:#1a1a18;--muted:#6b6862;--line:#c4c1ba;--accent:#3299cd}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1a;--page:#121211;--field:#161615;--card:#262624;--text:#f1efe9;--muted:#a09d96;--line:#42423e}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.35}
+body{margin:0;background:var(--page);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.35}
 main{max-width:900px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 h1{font-size:17px;font-weight:600;margin:0}
 .dots{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--muted)}
 .dots button{width:22px;height:22px;padding:0;border-radius:50%;border:2px solid var(--line)}
 .dots button.on{border-color:var(--accent)}
-#drop{border:2px dashed var(--line);border-radius:12px;padding:10px;text-align:center;cursor:pointer;color:var(--muted);background:var(--card);font-size:13px}
+.head{display:flex;gap:8px;align-items:stretch}
+#drop{flex:1 1 50%;min-width:0;display:flex;align-items:center;justify-content:center;border:2px dashed var(--line);border-radius:12px;padding:10px 8px;text-align:center;cursor:pointer;color:var(--muted);background:var(--card);font-size:13px}
+.fmt{flex:1 1 50%;min-width:0;display:flex;flex-direction:column;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 #drop.over{border-color:var(--accent);color:var(--text)}
 .panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
 label{display:block;font-weight:600;font-size:11px;color:var(--muted);margin-bottom:3px}
 label input{vertical-align:-2px;margin-right:4px}
 button{font:inherit;cursor:pointer;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:8px 14px}
 button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
-.st,.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.st,.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--field)}
 .st button{border:0;border-radius:0;width:38px;padding:0;font-size:20px;line-height:1;background:var(--card)}
 .st input{flex:1;min-width:0;width:100%;border:0;text-align:center;background:transparent;color:var(--text);font:inherit;font-size:16px;padding:7px 0;-moz-appearance:textfield;appearance:textfield}
 .st input::-webkit-outer-spin-button,.st input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -37,13 +39,13 @@ button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
 .off{opacity:.4}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:20px}
 #tot{color:var(--muted);font-size:12px}
-.item{display:flex;flex-direction:column;gap:6px;flex:1;min-height:300px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.item{display:flex;flex-direction:column;gap:6px;flex:1;min-height:240px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
 .item.done{opacity:.55}
-.pv{flex:1;min-height:120px;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pv{flex:1;min-height:100px;border-radius:10px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .pv img{width:100%;height:100%;object-fit:contain}
 .meta{font-size:11px;color:var(--muted);line-height:1.3;min-height:15px}
 .fn{color:var(--text);font-weight:600;word-break:break-all}
-.nm{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+.nm{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--text);font:inherit;font-size:16px}
 .nm.err{border-color:#d33}
 .row{display:flex;gap:6px;align-items:center}
 .row button{white-space:nowrap;padding:9px 12px}
@@ -58,7 +60,10 @@ button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
   <div class="dots">Fondo:<button data-bg="#faf9f5" class="on" style="background:#faf9f5" aria-label="Beige"></button><button data-bg="#ffffff" style="background:#fff" aria-label="Blanco"></button><button data-bg="#2b2b29" style="background:#2b2b29" aria-label="Oscuro"></button></div>
 </header>
 
-<div id="drop">Arrastra, pega (Ctrl+V) o toca para elegir imágenes</div>
+<div class="head">
+  <div id="drop">Toca, arrastra o pega imágenes</div>
+  <div class="fmt"><label>Formato de salida</label><div class="seg" data-k="fmt"><button data-v="image/webp">WebP</button><button data-v="image/png">PNG</button></div></div>
+</div>
 <input id="file" type="file" accept="image/*" multiple hidden>
 
 <div class="panel">
@@ -68,7 +73,6 @@ button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
   <div><label>Margen (%)</label><div class="st"><button class="m">−</button><input id="pad" type="number" min="0" max="30" step="1" value="6"><button class="p">+</button></div></div>
   <div><label>Tolerancia del fondo</label><div class="st"><button class="m">−</button><input id="tol" type="number" min="0" max="40" step="1" value="6"><button class="p">+</button></div></div>
   <div><label>Fondo a quitar</label><div class="seg" data-k="bg"><button data-v="white">Blanco</button><button data-v="black">Negro</button><button data-v="none">Ninguno</button></div></div>
-  <div><label>Formato</label><div class="seg" data-k="fmt"><button data-v="image/webp">WebP</button><button data-v="image/png">PNG</button></div></div>
 </div>
 
 <div class="dirbar" id="dirbar"><button id="dirbtn">Elegir carpeta de descarga</button><button id="dirclr" hidden>Usar descargas normales</button><span id="dirinfo"></span></div>
@@ -229,11 +233,13 @@ async function convert(it) {
   const blob = await enc(small);
   let big = null, bigCv = null;
   if ($('big').checked) { bigCv = shrink(+$('bsize').value); big = await enc(bigCv); }
-  ['url', 'burl'].forEach(k => { if (it[k]) URL.revokeObjectURL(it[k]); });
+  const pvCv = shrink(1000), pvBlob = await new Promise(r => pvCv.toBlob(r, 'image/png'));
+  ['url', 'burl', 'purl'].forEach(k => { if (it[k]) URL.revokeObjectURL(it[k]); });
   it.blob = blob; it.url = URL.createObjectURL(blob);
   it.bigBlob = big; it.burl = big ? URL.createObjectURL(big) : null;
   it.ext = blob.type === 'image/webp' ? 'webp' : 'png';
-  const img = it.el.querySelector('img'); img.src = it.url;
+  it.purl = URL.createObjectURL(pvBlob);
+  const img = it.el.querySelector('img'); img.src = it.purl;
     it.el.querySelector('.pv').style.background = pvBg;
   it.el.querySelector('.info').textContent = bmp.width + '×' + bmp.height + ' → ' + small.width + '×' + small.height + ' · ' + (blob.size / 1024).toFixed(1) + ' KB'
     + (big ? ' | grande ' + bigCv.width + '×' + bigCv.height + ' · ' + (big.size / 1024).toFixed(1) + ' KB' : '')
