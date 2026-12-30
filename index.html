@@ -75,9 +75,9 @@ button.main{background:var(--text);color:var(--bg);border-color:var(--text)}
 <input id="file" type="file" accept="image/*" multiple hidden>
 
 <div class="panel">
-  <div><label>Pequeña · lado largo (px)</label><div class="st"><button class="m">−</button><input id="size" type="number" min="16" max="2048" step="16" value="192"><button class="p">+</button></div></div>
-  <div id="bsz"><label><input type="checkbox" id="big" checked>Grande · lado largo (px)</label><div class="st"><button class="m">−</button><input id="bsize" type="number" min="64" max="2048" step="16" value="384"><button class="p">+</button></div></div>
-  <div><label>Calidad (WebP)</label><div class="st"><button class="m">−</button><input id="q" type="number" min="30" max="100" step="5" value="80"><button class="p">+</button></div></div>
+  <div><label>Pequeña · lado largo (px)</label><div class="st"><button class="m">−</button><input id="size" type="number" min="16" max="2048" step="16" value="384"><button class="p">+</button></div></div>
+  <div id="bsz"><label><input type="checkbox" id="big" checked>Grande · lado largo (px)</label><div class="st"><button class="m">−</button><input id="bsize" type="number" min="64" max="2048" step="16" value="1024"><button class="p">+</button></div></div>
+  <div><label>Calidad (WebP)</label><div class="st"><button class="m">−</button><input id="q" type="number" min="30" max="100" step="5" value="90"><button class="p">+</button></div></div>
   <div><label>Margen (%)</label><div class="st"><button class="m">−</button><input id="pad" type="number" min="0" max="30" step="1" value="6"><button class="p">+</button></div></div>
   <div><label>Tolerancia del fondo</label><div class="st"><button class="m">−</button><input id="tol" type="number" min="0" max="40" step="1" value="6"><button class="p">+</button></div></div>
   <div><label>Fondo a quitar</label><div class="seg" data-k="bg"><button data-v="white">Blanco</button><button data-v="black">Negro</button><button data-v="none">Ninguno</button></div></div>
@@ -245,7 +245,7 @@ async function convert(it) {
 
   // Reducción proporcional (por pasos para mantener la nitidez)
   const shrink = target => {
-    target = Math.max(16, target || 192);
+    target = Math.max(16, target || 384);
     const k = Math.min(1, target / Math.max(fw, fh));
     const tw = Math.max(1, Math.round(fw * k)), th = Math.max(1, Math.round(fh * k));
     let cur = s, w = fw, h = fh;
@@ -258,7 +258,7 @@ async function convert(it) {
     const ox = out.getContext('2d'); ox.imageSmoothingQuality = 'high'; ox.drawImage(cur, 0, 0, tw, th);
     return out;
   };
-  const type = S.fmt, q = Math.min(1, Math.max(.3, (+$('q').value || 80) / 100));
+  const type = S.fmt, q = Math.min(1, Math.max(.3, (+$('q').value || 90) / 100));
   const enc = cv => new Promise(r => cv.toBlob(r, type, q));
   const small = shrink(+$('size').value);
   const blob = await enc(small);
